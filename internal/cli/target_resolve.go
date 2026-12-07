@@ -52,6 +52,12 @@ func resolveTarget(cmd *cobra.Command, target, host, user, database string, port
 		}
 		rt.Connection.Extra["uri"] = os.Getenv(t.URIEnv)
 	}
+	if t.Dump != "" {
+		if rt.Connection.Extra == nil {
+			rt.Connection.Extra = map[string]string{}
+		}
+		rt.Connection.Extra["dump"] = t.Dump
+	}
 	if !cmd.Flags().Changed("host") {
 		rt.Connection.Host = t.Host
 	}

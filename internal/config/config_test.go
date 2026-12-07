@@ -202,3 +202,16 @@ func TestStorageSpec_Map(t *testing.T) {
 		t.Errorf("unexpected map: %v", m)
 	}
 }
+
+func TestValidate_RejectsUnsupportedDumpMode(t *testing.T) {
+	for _, tc := range []Target{{Engine: "mysql", Dump: "fancy"}, {Engine: "sqlite", Dump: "native"}} {
+		c := &Config{Targets: map[string]Target{"t": tc}}
+		if err := c.Validate(); err == nil {
+			t.Errorf("expected an error for %+v", tc)
+		}
+	}
+	ok := &Config{Targets: map[string]Target{"t": {Engine: "mysql", Dump: "native"}}}
+	if err := ok.Validate(); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
