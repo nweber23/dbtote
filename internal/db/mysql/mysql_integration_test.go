@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -189,6 +190,9 @@ func TestMySQLNativeDumpRoundTrip_RealServer(t *testing.T) {
 func TestMySQLIncrementalAndPointInTime_RealServer(t *testing.T) {
 	for _, tool := range []string{"mysqlbinlog", "mysql"} {
 		if _, err := exec.LookPath(tool); err != nil {
+			if os.Getenv("CI") != "" {
+				t.Fatalf("%s not on PATH, but CI must exercise incremental MySQL backups", tool)
+			}
 			t.Skipf("%s not on PATH", tool)
 		}
 	}
