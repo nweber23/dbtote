@@ -75,6 +75,16 @@ func Run(ctx context.Context, opts Options, logger *slog.Logger) (Result, error)
 
 	logAttrs := []any{"target", opts.TargetName, "type", backupType}
 
+	var since string
+	if backupType != "full" {
+		var err error
+		if since, err = planIncremental(ctx, opts, backuper, backupType); err != nil {
+			logger.Error("backup failed", append(logAttrs, "stage", "plan", "error", err.Error())...)
+			notifyFailure(ctx, opts, logger, logAttrs, "plan", err)
+			return Result{}, &Error{Stage: "plan", Err: err}
+		}
+	}
+
 	if err := conn.Connect(ctx, opts.Connection); err != nil {
 		logger.Error("backup failed", append(logAttrs, "stage", "connect", "error", err.Error())...)
 		notifyFailure(ctx, opts, logger, logAttrs, "connect", err)
@@ -97,6 +107,7 @@ func Run(ctx context.Context, opts Options, logger *slog.Logger) (Result, error)
 	pr, pw := io.Pipe()
 
 	dumpErrCh := make(chan error, 1)
+	var basis string // set by the dump goroutine, read after it reports on dumpErrCh
 	go func() {
 		var closers []io.Closer
 		var target io.Writer = pw
@@ -118,7 +129,8 @@ func Run(ctx context.Context, opts Options, logger *slog.Logger) (Result, error)
 		}
 		closers = append([]io.Closer{compWriter}, closers...) // compress closes (flushes) first, then encrypt
 
-		_, dumpErr := backuper.Backup(ctx, driver.BackupOptions{Database: opts.Connection.Database, Output: compWriter})
+		res, dumpErr := backuper.Backup(ctx, driver.BackupOptions{Database: opts.Connection.Database, Output: compWriter, Type: backupType, Since: since})
+		basis = res.Basis
 		var closeErr error
 		for _, c := range closers {
 			if err := c.Close(); err != nil && closeErr == nil {
@@ -151,12 +163,13 @@ func Run(ctx context.Context, opts Options, logger *slog.Logger) (Result, error)
 
 	if opts.State != nil {
 		if err := opts.State.RecordBackup(ctx, BackupRecord{
-			Filename:  filename,
-			Target:    opts.TargetName,
-			Type:      backupType,
-			Storage:   opts.StorageName,
-			Size:      counted.n,
-			Timestamp: now(),
+			Filename:     filename,
+			Target:       opts.TargetName,
+			Type:         backupType,
+			Storage:      opts.StorageName,
+			Size:         counted.n,
+			Timestamp:    now(),
+			BasisPointer: basis,
 		}); err != nil {
 			logger.Warn("failed to record backup metadata", append(logAttrs, "error", err.Error())...)
 		}
@@ -173,6 +186,29 @@ func Run(ctx context.Context, opts Options, logger *slog.Logger) (Result, error)
 	}
 
 	return Result{Filename: filename, BytesWritten: counted.n, Duration: duration}, nil
+}
+
+// planIncremental validates an incremental or differential request and
+// returns the basis pointer the new backup must capture changes after.
+func planIncremental(ctx context.Context, opts Options, backuper driver.Backuper, backupType string) (string, error) {
+	switch {
+	case backupType != "incremental" && backupType != "differential":
+		return "", fmt.Errorf("backupjob: unknown backup type %q", backupType)
+	case backupType == "incremental" && !backuper.SupportsIncremental(),
+		backupType == "differential" && !backuper.SupportsDifferential():
+		return "", fmt.Errorf("backupjob: engine %q does not support %s backups", opts.Engine, backupType)
+	case opts.State == nil:
+		return "", fmt.Errorf("backupjob: %s backups need the state index to find the previous backup", backupType)
+	}
+	records, err := opts.State.ListBackups(ctx, ListFilter{Target: opts.TargetName})
+	if err != nil {
+		return "", err
+	}
+	prev, err := LatestFor(records, backupType)
+	if err != nil {
+		return "", err
+	}
+	return prev.BasisPointer, nil
 }
 
 type countingReader struct {

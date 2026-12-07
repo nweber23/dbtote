@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -293,5 +294,79 @@ func TestRun_NotifiesOnFailure(t *testing.T) {
 	}
 	if len(n.messages) != 1 {
 		t.Fatalf("expected exactly one failure notification, got %d", len(n.messages))
+	}
+}
+
+// incrementalBackuper records what it was asked for and hands back a new basis each run.
+type incrementalBackuper struct {
+	gotType, gotSince []string
+	runs              int
+}
+
+func (b *incrementalBackuper) Backup(ctx context.Context, opts driver.BackupOptions) (driver.BackupResult, error) {
+	b.runs++
+	b.gotType = append(b.gotType, opts.Type)
+	b.gotSince = append(b.gotSince, opts.Since)
+	n, err := opts.Output.Write([]byte("data"))
+	return driver.BackupResult{BytesWritten: int64(n), Basis: fmt.Sprintf("pos-%d", b.runs)}, err
+}
+func (b *incrementalBackuper) SupportsIncremental() bool  { return true }
+func (b *incrementalBackuper) SupportsDifferential() bool { return true }
+func (b *incrementalBackuper) IncrementalBasis() driver.IncrementalBasisKind {
+	return driver.BasisBinlog
+}
+
+func TestRun_IncrementalChainUsesAndRecordsBasis(t *testing.T) {
+	ib := &incrementalBackuper{}
+	driver.Register("stub-incremental", func(cfg driver.ConnectionConfig) (driver.Connector, driver.Backuper, driver.Restorer) {
+		return &stubConnector{}, ib, nil
+	})
+	state, err := OpenStateDB(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+
+	base := time.Date(2026, 9, 22, 2, 0, 0, 0, time.UTC)
+	run := func(typ string, hour int) error {
+		_, err := Run(context.Background(), Options{
+			TargetName: "t", Engine: "stub-incremental", Type: typ, DumpFileExt: "sql", Compress: "none",
+			Storage: &stubStorage{}, State: state, Now: func() time.Time { return base.Add(time.Duration(hour) * time.Hour) },
+		}, discardLogger())
+		return err
+	}
+	if err := run("incremental", 0); err == nil {
+		t.Error("an incremental with no earlier full backup must fail")
+	}
+	for _, step := range []struct {
+		typ  string
+		hour int
+	}{{"full", 1}, {"incremental", 2}, {"differential", 3}, {"incremental", 4}} {
+		if err := run(step.typ, step.hour); err != nil {
+			t.Fatalf("%s: %v", step.typ, err)
+		}
+	}
+	wantSince := []string{"", "pos-1", "pos-1", "pos-3"} // full, incr after full, diff after the full, incr after the differential
+	for i, w := range wantSince {
+		if ib.gotSince[i] != w {
+			t.Errorf("run %d (%s): since = %q, want %q", i, ib.gotType[i], ib.gotSince[i], w)
+		}
+	}
+	records, _ := state.ListBackups(context.Background(), ListFilter{Target: "t"})
+	if len(records) != 4 || records[3].BasisPointer != "pos-4" {
+		t.Errorf("records = %+v", records)
+	}
+}
+
+func TestRun_IncrementalRejectedWhenEngineLacksSupport(t *testing.T) {
+	driver.Register("stub-no-incremental", func(cfg driver.ConnectionConfig) (driver.Connector, driver.Backuper, driver.Restorer) {
+		return &stubConnector{}, &stubBackuper{}, nil
+	})
+	state, _ := OpenStateDB(filepath.Join(t.TempDir(), "state.db"))
+	defer state.Close()
+	_, err := Run(context.Background(), Options{TargetName: "t", Engine: "stub-no-incremental", Type: "incremental", Storage: &stubStorage{}, State: state}, discardLogger())
+	var be *Error
+	if !errors.As(err, &be) || be.Stage != "plan" {
+		t.Errorf("err = %v, want a plan-stage error", err)
 	}
 }
