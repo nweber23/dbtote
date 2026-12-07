@@ -103,10 +103,14 @@ func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.
 	return driver.BackupResult{BytesWritten: counting.n}, nil
 }
 
-func (e *Engine) SupportsIncremental() bool  { return true }
-func (e *Engine) SupportsDifferential() bool { return true }
+// Incremental backups would mean WAL archiving on top of a physical base
+// backup, restored into a data directory while the server is down. That
+// cannot be replayed into a running database the way dbtote restores, so
+// Postgres is full-backup-only.
+func (e *Engine) SupportsIncremental() bool  { return false }
+func (e *Engine) SupportsDifferential() bool { return false }
 func (e *Engine) IncrementalBasis() driver.IncrementalBasisKind {
-	return driver.BasisWAL
+	return driver.BasisNone
 }
 
 func restoreArgs(cfg driver.ConnectionConfig, opts driver.RestoreOptions) []string {

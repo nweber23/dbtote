@@ -73,11 +73,11 @@ func TestConnector_PingBeforeConnectErrors(t *testing.T) {
 
 func TestCapabilities(t *testing.T) {
 	_, backuper, restorer := New(driver.ConnectionConfig{})
-	if !backuper.SupportsIncremental() {
-		t.Error("expected SupportsIncremental() to be true")
+	if backuper.SupportsIncremental() || backuper.SupportsDifferential() {
+		t.Error("expected postgres to be full-backup-only")
 	}
-	if backuper.IncrementalBasis() != driver.BasisWAL {
-		t.Errorf("IncrementalBasis() = %v, want BasisWAL", backuper.IncrementalBasis())
+	if backuper.IncrementalBasis() != driver.BasisNone {
+		t.Errorf("IncrementalBasis() = %v, want BasisNone", backuper.IncrementalBasis())
 	}
 	if !restorer.SupportsSelective() {
 		t.Error("expected SupportsSelective() to be true")
