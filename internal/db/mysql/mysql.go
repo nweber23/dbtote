@@ -101,6 +101,11 @@ func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error 
 	)
 	cmd.Env = append(cmd.Env, "MYSQL_PWD="+e.cfg.Password)
 	cmd.Stdin = opts.Input
+	if len(opts.Tables) > 0 {
+		filtered := filterTables(opts.Input, opts.Tables)
+		defer filtered.Close() // unblocks the filter goroutine if mysql exits early
+		cmd.Stdin = filtered
+	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
