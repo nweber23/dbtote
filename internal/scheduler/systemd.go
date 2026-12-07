@@ -50,7 +50,7 @@ func SystemdUnits(s config.Schedule, exe, cfgPath string) (service, timer string
 	if err != nil {
 		return "", "", err
 	}
-	service = fmt.Sprintf("[Unit]\nDescription=dbtote backup %s\n\n[Service]\nType=oneshot\nExecStart=%s\n", s.ID, command(exe, cfgPath, s.Target))
+	service = fmt.Sprintf("[Unit]\nDescription=dbtote backup %s\n\n[Service]\nType=oneshot\nExecStart=%s\n", s.ID, command(exe, cfgPath, s))
 	timer = fmt.Sprintf("[Unit]\nDescription=dbtote schedule %s\n\n[Timer]\nOnCalendar=%s\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n", s.ID, cal)
 	return service, timer, nil
 }

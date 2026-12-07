@@ -37,7 +37,11 @@ func newDaemonCommand() *cobra.Command {
 			// Each run is a child `dbtote backup` so a failing job cannot take the daemon
 			// down; the child is not tied to ctx, so shutdown lets a running backup finish.
 			run := func(_ context.Context, s config.Schedule) error {
-				c := exec.Command(exe, "--config", cfgPath, "backup", "--target", s.Target)
+				typ := s.Type
+				if typ == "" {
+					typ = "full"
+				}
+				c := exec.Command(exe, "--config", cfgPath, "backup", "--target", s.Target, "--type", typ)
 				c.Stdout, c.Stderr = cmd.OutOrStdout(), cmd.ErrOrStderr()
 				return c.Run()
 			}

@@ -34,7 +34,7 @@ func TestSystemdUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(svc, `backup --target "prod"`) || !strings.Contains(timer, "OnCalendar=*-*-* 2:0:00") {
+	if !strings.Contains(svc, `backup --target "prod" --type full`) || !strings.Contains(timer, "OnCalendar=*-*-* 2:0:00") {
 		t.Errorf("unexpected units:\n%s\n%s", svc, timer)
 	}
 }

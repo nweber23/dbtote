@@ -45,7 +45,7 @@ func TestScheduleCrontab(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "0 2 * * *") || !strings.Contains(out.String(), `backup --target "prod"`) {
+	if !strings.Contains(out.String(), "0 2 * * *") || !strings.Contains(out.String(), `backup --target "prod" --type full`) {
 		t.Errorf("unexpected output: %q", out.String())
 	}
 }

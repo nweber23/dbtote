@@ -229,7 +229,7 @@ dbtote restore --target prod-mysql --from <backup> --table users --table orders 
 
 ## Scheduling
 
-Schedules live in the config file under `schedules:` (`id`, `target`, `cron`; only full backups are supported so far).
+Schedules live in the config file under `schedules:` (`id`, `target`, `cron`, and `type`: `full` (default), `incremental` or `differential`).
 
 ```bash
 dbtote schedule crontab                 # print crontab lines

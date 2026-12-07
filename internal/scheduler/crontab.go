@@ -10,16 +10,21 @@ import (
 )
 
 // command returns the shell command that runs one scheduled backup.
-func command(exe, cfgPath, target string) string {
-	return fmt.Sprintf("%q --config %q backup --target %q", exe, cfgPath, target)
+func command(exe, cfgPath string, s config.Schedule) string {
+	typ := s.Type
+	if typ == "" {
+		typ = "full"
+	}
+	return fmt.Sprintf("%q --config %q backup --target %q --type %s", exe, cfgPath, s.Target, typ)
 }
 
-// checkSupported rejects schedule types that Phase 6 cannot run yet.
+// checkSupported rejects schedules with an unknown backup type.
 func checkSupported(s config.Schedule) error {
-	if s.Type != "" && s.Type != "full" {
-		return fmt.Errorf("schedule %q: type %q is not supported (only full)", s.ID, s.Type)
+	switch s.Type {
+	case "", "full", "incremental", "differential":
+		return nil
 	}
-	return nil
+	return fmt.Errorf("schedule %q: type %q must be full, incremental or differential", s.ID, s.Type)
 }
 
 // Crontab renders one crontab line per schedule.
@@ -29,7 +34,7 @@ func Crontab(schedules []config.Schedule, exe, cfgPath string) (string, error) {
 		if err := checkSupported(s); err != nil {
 			return "", err
 		}
-		fmt.Fprintf(&b, "# dbtote schedule %s\n%s %s\n", s.ID, s.Cron, command(exe, cfgPath, s.Target))
+		fmt.Fprintf(&b, "# dbtote schedule %s\n%s %s\n", s.ID, s.Cron, command(exe, cfgPath, s))
 	}
 	return b.String(), nil
 }
