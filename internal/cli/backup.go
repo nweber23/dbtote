@@ -20,6 +20,9 @@ import (
 	"github.com/nweber23/dbtote/internal/storage/local"
 )
 
+// incrementalExt names the file extension of an engine's incremental backups.
+var incrementalExt = map[string]string{"mysql": "binlog.tar", "mongodb": "oplog.bson"}
+
 func promptForPassword() (string, error) {
 	fmt.Fprint(os.Stderr, "Password: ")
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -42,6 +45,7 @@ func newBackupCommand() *cobra.Command {
 		recipient   string
 		output      string
 		notifyFlag  bool
+		backupType  string
 	)
 
 	cmd := &cobra.Command{
@@ -49,6 +53,10 @@ func newBackupCommand() *cobra.Command {
 		Short: "Run a single backup job",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
+
+			if backupType != "full" && backupType != "incremental" && backupType != "differential" {
+				return exitError{code: 2, err: fmt.Errorf("cli: --type must be full, incremental or differential")}
+			}
 
 			level, err := logging.ParseLevel(logLevel)
 			if err != nil {
@@ -90,6 +98,10 @@ func newBackupCommand() *cobra.Command {
 			dumpExt := "sql"
 			if rt.Engine == "postgres" && rt.Connection.Extra["dump"] != "native" { // native dumps are plain SQL
 				dumpExt = "dump"
+			}
+
+			if ext, ok := incrementalExt[rt.Engine]; ok && backupType != "full" {
+				dumpExt = ext
 			}
 
 			var stateDB *backupjob.StateDB
@@ -143,6 +155,7 @@ func newBackupCommand() *cobra.Command {
 				Compress:        compressAlg,
 				Encrypt:         encrypt,
 				Recipients:      rt.Recipients,
+				Type:            backupType,
 				Storage:         backend,
 				StorageName:     rt.StorageName,
 				State:           stateDB,
@@ -169,6 +182,7 @@ func newBackupCommand() *cobra.Command {
 	cmd.Flags().StringVar(&user, "user", "", "Database user")
 	cmd.Flags().StringVar(&database, "database", "", "Database name")
 	cmd.Flags().StringVar(&passwordEnv, "password-env", "", "Env var to read the password from instead of the keyring")
+	cmd.Flags().StringVar(&backupType, "type", "full", "full|incremental|differential")
 	cmd.Flags().StringVar(&compressAlg, "compress", "gzip", "none|gzip")
 	cmd.Flags().BoolVar(&encrypt, "encrypt", false, "Encrypt output with age")
 	cmd.Flags().StringVar(&recipient, "recipient", "", "age public key to encrypt to")
