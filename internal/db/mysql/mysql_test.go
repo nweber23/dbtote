@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"fmt"
@@ -84,5 +85,37 @@ func TestCapabilities(t *testing.T) {
 	}
 	if !restorer.SupportsSelective() {
 		t.Error("expected SupportsSelective() to be true")
+	}
+}
+
+func TestParseBasis(t *testing.T) {
+	file, pos, err := parseBasis("binlog.000003:157")
+	if err != nil || file != "binlog.000003" || pos != 157 {
+		t.Errorf("got %q, %d, %v", file, pos, err)
+	}
+	for _, bad := range []string{"", "binlog.000003", ":4", "binlog.000003:x"} {
+		if _, _, err := parseBasis(bad); err == nil {
+			t.Errorf("parseBasis(%q) should fail", bad)
+		}
+	}
+}
+
+func TestApplyIncrement_RejectsBadArchives(t *testing.T) {
+	build := func(name string) *bytes.Buffer {
+		var b bytes.Buffer
+		tw := tar.NewWriter(&b)
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: 1, Typeflag: tar.TypeReg})
+		tw.Write([]byte("x"))
+		tw.Close()
+		return &b
+	}
+	e := &Engine{}
+	for _, name := range []string{"../escape", "a/b"} {
+		if err := e.ApplyIncrement(context.Background(), driver.ApplyOptions{Input: build(name)}); err == nil {
+			t.Errorf("entry %q should be rejected", name)
+		}
+	}
+	if err := e.ApplyIncrement(context.Background(), driver.ApplyOptions{Input: build("binlog.000001")}); err == nil {
+		t.Error("an archive without a manifest should be rejected")
 	}
 }

@@ -65,6 +65,9 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 }
 
 func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.BackupResult, error) {
+	if opts.Type == "incremental" || opts.Type == "differential" {
+		return e.incrementalBackup(ctx, opts)
+	}
 	if e.native() {
 		return e.nativeBackup(ctx, opts)
 	}

@@ -159,8 +159,23 @@ func (e *Engine) nativeBackup(ctx context.Context, opts driver.BackupOptions) (d
 	if _, err := conn.ExecContext(ctx, "SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ"); err != nil {
 		return driver.BackupResult{}, fmt.Errorf("mysql: native backup: %w", err)
 	}
+	// Like mysqldump --source-data: hold a global read lock just long enough to read the binlog
+	// position that matches the snapshot. Without the RELOAD privilege the backup still works but
+	// cannot anchor incremental backups.
+	locked := false
+	if _, err := conn.ExecContext(ctx, "FLUSH TABLES WITH READ LOCK"); err == nil {
+		locked = true
+	}
 	if _, err := conn.ExecContext(ctx, "START TRANSACTION WITH CONSISTENT SNAPSHOT"); err != nil {
+		if locked {
+			conn.ExecContext(context.Background(), "UNLOCK TABLES")
+		}
 		return driver.BackupResult{}, fmt.Errorf("mysql: native backup: %w", err)
+	}
+	var basis string
+	if locked {
+		basis, _ = binlogPosition(ctx, conn)
+		conn.ExecContext(ctx, "UNLOCK TABLES")
 	}
 	defer conn.ExecContext(context.Background(), "ROLLBACK")
 
@@ -172,7 +187,7 @@ func (e *Engine) nativeBackup(ctx context.Context, opts driver.BackupOptions) (d
 	if err := w.Flush(); err != nil {
 		return driver.BackupResult{}, fmt.Errorf("mysql: native backup: %w", err)
 	}
-	return driver.BackupResult{BytesWritten: counting.n}, nil
+	return driver.BackupResult{BytesWritten: counting.n, Basis: basis}, nil
 }
 
 func dumpAll(ctx context.Context, conn *sql.Conn, w *bufio.Writer) error {

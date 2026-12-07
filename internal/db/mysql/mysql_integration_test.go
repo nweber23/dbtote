@@ -7,7 +7,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os/exec"
 	"testing"
+	"time"
 
 	tcmysql "github.com/testcontainers/testcontainers-go/modules/mysql"
 
@@ -181,5 +183,99 @@ func TestMySQLNativeDumpRoundTrip_RealServer(t *testing.T) {
 	db.QueryRow("SELECT COUNT(*) FROM other").Scan(&other)
 	if items != 0 || other != 1 {
 		t.Errorf("selective restore: items=%d (want 0), other=%d (want 1)", items, other)
+	}
+}
+
+func TestMySQLIncrementalAndPointInTime_RealServer(t *testing.T) {
+	for _, tool := range []string{"mysqlbinlog", "mysql"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not on PATH", tool)
+		}
+	}
+	ctx := context.Background()
+	container, err := tcmysql.Run(ctx, "mysql:8",
+		tcmysql.WithDatabase("dbtote_inc"),
+		tcmysql.WithUsername("root"),
+		tcmysql.WithPassword("test-password"),
+	)
+	if err != nil {
+		t.Fatalf("start mysql container: %v", err)
+	}
+	defer container.Terminate(ctx)
+	host, _ := container.Host(ctx)
+	port, _ := container.MappedPort(ctx, "3306/tcp")
+
+	cfg := driver.ConnectionConfig{
+		Host: host, Port: int(port.Num()), User: "root", Password: "test-password", Database: "dbtote_inc",
+		Extra: map[string]string{"dump": "native"},
+	}
+	db, err := sql.Open("mysql", fmt.Sprintf("root:test-password@tcp(%s:%d)/dbtote_inc", cfg.Host, cfg.Port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mustExec := func(q string) {
+		t.Helper()
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	count := func() int {
+		var n int
+		if err := db.QueryRow("SELECT COUNT(*) FROM t").Scan(&n); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		return n
+	}
+	mustExec("CREATE TABLE t (id INT PRIMARY KEY, v VARCHAR(20))")
+	mustExec("INSERT INTO t VALUES (1,'a'),(2,'b'),(3,'c')")
+
+	_, backuper, restorer := New(cfg)
+	conn := backuper.(driver.Connector)
+	if err := conn.Connect(ctx, cfg); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	defer conn.Close()
+
+	var full bytes.Buffer
+	res, err := backuper.Backup(ctx, driver.BackupOptions{Database: cfg.Database, Output: &full})
+	if err != nil || res.Basis == "" {
+		t.Fatalf("full Backup: basis=%q err=%v (a root user on a binlog-enabled server should yield a basis)", res.Basis, err)
+	}
+
+	mustExec("INSERT INTO t VALUES (4,'d'),(5,'e')")
+	var inc1, inc2 bytes.Buffer
+	r1, err := backuper.Backup(ctx, driver.BackupOptions{Database: cfg.Database, Output: &inc1, Type: "incremental", Since: res.Basis})
+	if err != nil {
+		t.Fatalf("incremental 1: %v", err)
+	}
+
+	time.Sleep(2 * time.Second)
+	pit := time.Now().UTC()
+	time.Sleep(2 * time.Second)
+	mustExec("INSERT INTO t VALUES (6,'f'),(7,'g')")
+	if _, err := backuper.Backup(ctx, driver.BackupOptions{Database: cfg.Database, Output: &inc2, Type: "incremental", Since: r1.Basis}); err != nil {
+		t.Fatalf("incremental 2: %v", err)
+	}
+
+	applier := restorer.(driver.IncrementalApplier)
+	restoreTo := func(until time.Time) int {
+		t.Helper()
+		mustExec("DROP TABLE t")
+		if err := restorer.Restore(ctx, driver.RestoreOptions{Database: cfg.Database, Input: bytes.NewReader(full.Bytes())}); err != nil {
+			t.Fatalf("Restore full: %v", err)
+		}
+		for _, inc := range []*bytes.Buffer{&inc1, &inc2} {
+			if err := applier.ApplyIncrement(ctx, driver.ApplyOptions{Database: cfg.Database, Input: bytes.NewReader(inc.Bytes()), Until: until}); err != nil {
+				t.Fatalf("ApplyIncrement: %v", err)
+			}
+		}
+		return count()
+	}
+	if got := restoreTo(time.Time{}); got != 7 {
+		t.Errorf("full chain: %d rows, want 7", got)
+	}
+	if got := restoreTo(pit); got != 5 {
+		t.Errorf("point in time: %d rows, want 5 (rows 6 and 7 came after it)", got)
 	}
 }
