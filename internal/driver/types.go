@@ -62,6 +62,7 @@ type Backuper interface {
 type RestoreOptions struct {
 	Database string
 	Input    io.Reader
+	Tables   []string // restore only these tables/collections; empty means everything
 }
 
 type Restorer interface {

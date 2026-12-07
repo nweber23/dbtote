@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/nweber23/dbtote/internal/driver"
@@ -80,5 +81,16 @@ func TestCapabilities(t *testing.T) {
 	}
 	if !restorer.SupportsSelective() {
 		t.Error("expected SupportsSelective() to be true")
+	}
+}
+
+func TestRestoreArgs_SelectiveTables(t *testing.T) {
+	args := restoreArgs(driver.ConnectionConfig{Host: "h", Port: 5432, User: "u"}, driver.RestoreOptions{Database: "d", Tables: []string{"a", "b"}})
+	got := strings.Join(args, " ")
+	if !strings.Contains(got, "--table=a --table=b") {
+		t.Errorf("args missing tables: %s", got)
+	}
+	if strings.Contains(strings.Join(restoreArgs(driver.ConnectionConfig{}, driver.RestoreOptions{Database: "d"}), " "), "--table") {
+		t.Error("no --table expected for a full restore")
 	}
 }

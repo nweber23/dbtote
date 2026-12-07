@@ -106,15 +106,23 @@ func (e *Engine) IncrementalBasis() driver.IncrementalBasisKind {
 	return driver.BasisWAL
 }
 
-func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error {
-	cmd := exec.CommandContext(ctx, "pg_restore",
-		"--host="+e.cfg.Host,
-		fmt.Sprintf("--port=%d", e.cfg.Port),
-		"--username="+e.cfg.User,
-		"--dbname="+opts.Database,
+func restoreArgs(cfg driver.ConnectionConfig, opts driver.RestoreOptions) []string {
+	args := []string{
+		"--host=" + cfg.Host,
+		fmt.Sprintf("--port=%d", cfg.Port),
+		"--username=" + cfg.User,
+		"--dbname=" + opts.Database,
 		"--clean",
 		"--if-exists",
-	)
+	}
+	for _, t := range opts.Tables {
+		args = append(args, "--table="+t)
+	}
+	return args
+}
+
+func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error {
+	cmd := exec.CommandContext(ctx, "pg_restore", restoreArgs(e.cfg, opts)...)
 	cmd.Env = append(cmd.Env, "PGPASSWORD="+e.cfg.Password)
 	cmd.Stdin = opts.Input
 	var stderr bytes.Buffer
