@@ -80,6 +80,9 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 }
 
 func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.BackupResult, error) {
+	if e.native() {
+		return e.nativeBackup(ctx, opts)
+	}
 	cmd := exec.CommandContext(ctx, "pg_dump",
 		"--host="+e.cfg.Host,
 		fmt.Sprintf("--port=%d", e.cfg.Port),
@@ -122,6 +125,9 @@ func restoreArgs(cfg driver.ConnectionConfig, opts driver.RestoreOptions) []stri
 }
 
 func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error {
+	if e.native() {
+		return e.nativeRestore(ctx, opts)
+	}
 	cmd := exec.CommandContext(ctx, "pg_restore", restoreArgs(e.cfg, opts)...)
 	cmd.Env = append(cmd.Env, "PGPASSWORD="+e.cfg.Password)
 	cmd.Stdin = opts.Input

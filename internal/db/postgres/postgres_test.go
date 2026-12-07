@@ -94,3 +94,17 @@ func TestRestoreArgs_SelectiveTables(t *testing.T) {
 		t.Error("no --table expected for a full restore")
 	}
 }
+
+func TestMarkerScope(t *testing.T) {
+	cases := map[string]string{
+		"-- dbtote:table public.t\nCREATE TABLE t ()": "table public.t",
+		"-- dbtote:keep\nBEGIN":                       "keep",
+		"-- some comment\n-- dbtote:other\nSELECT 1":  "other",
+		"CREATE TABLE t ()":                           "",
+	}
+	for stmt, want := range cases {
+		if got := markerScope(stmt); got != want {
+			t.Errorf("markerScope(%q) = %q, want %q", stmt, got, want)
+		}
+	}
+}
