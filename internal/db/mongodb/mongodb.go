@@ -106,6 +106,19 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 // single streamable file (unlike mongodump's default directory-of-BSON
 // output) — exactly what the dump->compress->encrypt->store pipeline needs.
 func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.BackupResult, error) {
+	if opts.Type == "incremental" || opts.Type == "differential" {
+		return e.incrementalBackup(ctx, opts)
+	}
+	// Note where the oplog stands before the dump starts, so later incrementals cover
+	// everything written during it (replaying that overlap is harmless). Standalone
+	// servers have no oplog, so they get no basis and cannot anchor incrementals.
+	var basis string
+	if e.client != nil {
+		if head, err := e.oplogEnd(ctx, true); err == nil {
+			basis = formatTS(head)
+		}
+	}
+
 	configPath, cleanup, err := writeURIConfig(e.cfg.Extra["uri"])
 	if err != nil {
 		return driver.BackupResult{}, err
@@ -125,7 +138,7 @@ func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.
 	if err := cmd.Run(); err != nil {
 		return driver.BackupResult{}, fmt.Errorf("mongodump: %w: %s", err, redactURI(stderr.String()))
 	}
-	return driver.BackupResult{BytesWritten: counting.n}, nil
+	return driver.BackupResult{BytesWritten: counting.n, Basis: basis}, nil
 }
 
 func (e *Engine) SupportsIncremental() bool  { return true }

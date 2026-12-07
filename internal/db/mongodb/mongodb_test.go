@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"go.mongodb.org/mongo-driver/bson"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -92,5 +94,42 @@ func TestRestoreArgs(t *testing.T) {
 	sel := strings.Join(restoreArgs("c", driver.RestoreOptions{Database: "d", Tables: []string{"users", "orders"}}), " ")
 	if !strings.Contains(sel, "--nsInclude=d.users --nsInclude=d.orders") || strings.Contains(sel, "d.*") {
 		t.Errorf("selective restore args: %s", sel)
+	}
+}
+
+func TestParseTS(t *testing.T) {
+	ts, err := parseTS("1700000000:7")
+	if err != nil || ts.T != 1700000000 || ts.I != 7 || formatTS(ts) != "1700000000:7" {
+		t.Errorf("got %+v, %v", ts, err)
+	}
+	for _, bad := range []string{"", "12", "a:b", "1:", ":1"} {
+		if _, err := parseTS(bad); err == nil {
+			t.Errorf("parseTS(%q) should fail", bad)
+		}
+	}
+}
+
+func TestReadBSON(t *testing.T) {
+	var buf bytes.Buffer
+	for _, v := range []string{"a", "b"} {
+		doc, _ := bson.Marshal(bson.D{{Key: "v", Value: v}})
+		buf.Write(doc)
+	}
+	var got []string
+	for {
+		raw, err := readBSON(&buf)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, raw.Lookup("v").StringValue())
+	}
+	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Errorf("got %v", got)
+	}
+	if _, err := readBSON(bytes.NewReader([]byte{0xff, 0xff, 0xff, 0x7f})); err == nil {
+		t.Error("an absurd document size should be rejected")
 	}
 }
