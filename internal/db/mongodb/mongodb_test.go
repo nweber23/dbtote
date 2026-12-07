@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/nweber23/dbtote/internal/driver"
@@ -80,5 +81,16 @@ func TestCapabilities(t *testing.T) {
 	}
 	if !restorer.SupportsSelective() {
 		t.Error("expected SupportsSelective() to be true")
+	}
+}
+
+func TestRestoreArgs(t *testing.T) {
+	full := strings.Join(restoreArgs("c", driver.RestoreOptions{Database: "d"}), " ")
+	if !strings.Contains(full, "--nsInclude=d.*") {
+		t.Errorf("full restore args: %s", full)
+	}
+	sel := strings.Join(restoreArgs("c", driver.RestoreOptions{Database: "d", Tables: []string{"users", "orders"}}), " ")
+	if !strings.Contains(sel, "--nsInclude=d.users --nsInclude=d.orders") || strings.Contains(sel, "d.*") {
+		t.Errorf("selective restore args: %s", sel)
 	}
 }

@@ -134,6 +134,17 @@ func (e *Engine) IncrementalBasis() driver.IncrementalBasisKind {
 	return driver.BasisOplog
 }
 
+func restoreArgs(configPath string, opts driver.RestoreOptions) []string {
+	args := []string{"--config=" + configPath, "--archive", "--drop"}
+	if len(opts.Tables) == 0 {
+		return append(args, "--nsInclude="+opts.Database+".*")
+	}
+	for _, c := range opts.Tables {
+		args = append(args, "--nsInclude="+opts.Database+"."+c)
+	}
+	return args
+}
+
 func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error {
 	configPath, cleanup, err := writeURIConfig(e.cfg.Extra["uri"])
 	if err != nil {
@@ -141,12 +152,7 @@ func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error 
 	}
 	defer cleanup()
 
-	cmd := exec.CommandContext(ctx, "mongorestore",
-		"--config="+configPath,
-		"--nsInclude="+opts.Database+".*",
-		"--archive",
-		"--drop",
-	)
+	cmd := exec.CommandContext(ctx, "mongorestore", restoreArgs(configPath, opts)...)
 	cmd.Stdin = opts.Input
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
