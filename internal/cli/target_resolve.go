@@ -46,9 +46,6 @@ func resolveTarget(cmd *cobra.Command, target, host, user, database string, port
 	}
 
 	rt.Engine = t.Engine
-	if t.Path != "" {
-		rt.Connection.Database = t.Path
-	}
 	if t.URIEnv != "" {
 		if rt.Connection.Extra == nil {
 			rt.Connection.Extra = map[string]string{}
@@ -66,6 +63,9 @@ func resolveTarget(cmd *cobra.Command, target, host, user, database string, port
 	}
 	if !cmd.Flags().Changed("database") {
 		rt.Connection.Database = t.Database
+		if t.Path != "" { // sqlite: the .db file path
+			rt.Connection.Database = t.Path
+		}
 	}
 	if !cmd.Flags().Changed("password-env") {
 		rt.PasswordEnv = t.PasswordEnv

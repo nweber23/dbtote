@@ -57,10 +57,6 @@ func newBackupCommand() *cobra.Command {
 			logger := logging.New(logFormat, level, cmd.OutOrStdout())
 
 			rt := resolveTarget(cmd, target, host, user, database, port, passwordEnv, output, recipient)
-			if rt.Connection.Host == "" || rt.Connection.User == "" || rt.Connection.Database == "" {
-				return exitError{code: 2, err: fmt.Errorf("cli: --host, --user, and --database are required unless --target resolves them from config")}
-			}
-
 			needsPassword := rt.Engine != "sqlite" && rt.Engine != "mongodb"
 			var password string
 			if needsPassword {
