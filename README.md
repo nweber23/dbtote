@@ -197,6 +197,28 @@ storage:
 
 GCS authenticates with Application Default Credentials; Azure with the standard Azure credential chain (or `AZURE_STORAGE_CONNECTION_STRING` if set). `restore --from <name>` fetches the named backup from the target's configured storage when no local file of that name exists.
 
+## Native (pure-Go) dumps
+
+By default MySQL and Postgres targets shell out to `mysqldump`/`mysql` and `pg_dump`/`pg_restore`. Set `dump: native` on a MySQL or Postgres target to dump and restore with Go drivers alone, so those client tools need not be installed:
+
+```yaml
+targets:
+  prod-pg:
+    engine: postgres
+    dump: native
+    ...
+```
+
+Native dumps are plain SQL (one consistent snapshot, one transaction on restore for Postgres), with table rows streamed in batches. `restore --table` works on them too. Backups made in the other mode are not interchangeable: restore a `pg_dump` custom-format backup with the default mode and a native one with `dump: native`.
+
+| | MySQL native | Postgres native |
+|---|---|---|
+| Covered | tables, rows, views, triggers, stored procedures and functions | schemas, extensions, enum types, sequences and their values, tables (defaults, identity and generated columns, UNLOGGED), constraints, indexes, views, functions and procedures, triggers |
+| Not covered | events, users/grants | ownership, grants, comments, row-level security, tablespaces |
+| Refused with an error | | partitioned or inherited tables, materialized and foreign views, domains, composite and range types, aggregates |
+
+Anything the native Postgres dump cannot represent makes the backup fail instead of producing an incomplete one; keep the default mode for those databases.
+
 ## Selective restore
 
 ```bash
