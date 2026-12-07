@@ -17,7 +17,7 @@ import (
 func TestPostgresBackupRestoreRoundTrip_RealServer(t *testing.T) {
 	ctx := context.Background()
 
-	container, err := tcpostgres.Run(ctx, "postgres:16",
+	container, err := tcpostgres.Run(ctx, "postgres:18",
 		tcpostgres.WithDatabase("dbtote_it"),
 		tcpostgres.WithUsername("postgres"),
 		tcpostgres.WithPassword("test-password"),
