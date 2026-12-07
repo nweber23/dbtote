@@ -160,7 +160,7 @@ func restoreTables(ctx context.Context, backupPath, dest string, tables []string
 	if err != nil {
 		return fmt.Errorf("sqlite: begin: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	for _, t := range tables {
 		var ddl string
 		err := tx.QueryRowContext(ctx, "SELECT sql FROM bak.sqlite_master WHERE type = 'table' AND name = ?", t).Scan(&ddl)

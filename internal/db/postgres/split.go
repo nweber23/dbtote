@@ -42,7 +42,7 @@ func (c *copyData) Read(p []byte) (int, error) {
 
 // drain discards whatever the handler left unread, so splitting can resume
 // after the COPY block.
-func (c *copyData) drain() { io.Copy(io.Discard, c) }
+func (c *copyData) drain() { _, _ = io.Copy(io.Discard, c) }
 
 // splitStatements reads a pg_dump-style SQL script and calls fn once per
 // statement. Quoted strings and identifiers, dollar-quoted bodies and

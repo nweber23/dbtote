@@ -64,8 +64,8 @@ func TestRestoreCommand_SelectiveTableSQLite(t *testing.T) {
 	}
 	defer db.Close()
 	var a, b int
-	db.QueryRow("SELECT COUNT(*) FROM a").Scan(&a)
-	db.QueryRow("SELECT COUNT(*) FROM b").Scan(&b)
+	_ = db.QueryRow("SELECT COUNT(*) FROM a").Scan(&a)
+	_ = db.QueryRow("SELECT COUNT(*) FROM b").Scan(&b)
 	if a != 2 || b != 0 {
 		t.Errorf("a=%d (want 2), b=%d (want 0)", a, b)
 	}

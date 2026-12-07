@@ -232,8 +232,8 @@ func (e *Engine) ApplyIncrement(ctx context.Context, opts driver.ApplyOptions) e
 	startErr := client.Start()
 	if startErr == nil {
 		if startErr = binlog.Start(); startErr != nil {
-			client.Process.Kill()
-			client.Wait()
+			_ = client.Process.Kill()
+			_ = client.Wait()
 		}
 	}
 	pw.Close() // the children hold their own copies; closing ours lets mysql see EOF

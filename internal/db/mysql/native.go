@@ -168,16 +168,16 @@ func (e *Engine) nativeBackup(ctx context.Context, opts driver.BackupOptions) (d
 	}
 	if _, err := conn.ExecContext(ctx, "START TRANSACTION WITH CONSISTENT SNAPSHOT"); err != nil {
 		if locked {
-			conn.ExecContext(context.Background(), "UNLOCK TABLES")
+			_, _ = conn.ExecContext(context.Background(), "UNLOCK TABLES")
 		}
 		return driver.BackupResult{}, fmt.Errorf("mysql: native backup: %w", err)
 	}
 	var basis string
 	if locked {
 		basis, _ = binlogPosition(ctx, conn)
-		conn.ExecContext(ctx, "UNLOCK TABLES")
+		_, _ = conn.ExecContext(ctx, "UNLOCK TABLES")
 	}
-	defer conn.ExecContext(context.Background(), "ROLLBACK")
+	defer func() { _, _ = conn.ExecContext(context.Background(), "ROLLBACK") }()
 
 	counting := &countingWriter{w: opts.Output}
 	w := bufio.NewWriterSize(counting, 1<<20)
@@ -204,7 +204,7 @@ func dumpAll(ctx context.Context, conn *sql.Conn, w *bufio.Writer) error {
 		}
 	}
 
-	io.WriteString(w, "-- dbtote native MySQL dump\n/*!40101 SET NAMES utf8mb4 */;\n/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;\n/*!40103 SET TIME_ZONE='+00:00' */;\n/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;\n/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;\n\n")
+	fmt.Fprint(w, "-- dbtote native MySQL dump\n/*!40101 SET NAMES utf8mb4 */;\n/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;\n/*!40103 SET TIME_ZONE='+00:00' */;\n/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;\n/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;\n\n")
 	for _, t := range tables {
 		if err := dumpTable(ctx, conn, w, t); err != nil {
 			return fmt.Errorf("table %q: %w", t, err)
@@ -220,8 +220,8 @@ func dumpAll(ctx context.Context, conn *sql.Conn, w *bufio.Writer) error {
 	if err := dumpProgrammable(ctx, conn, w); err != nil {
 		return err
 	}
-	io.WriteString(w, "/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;\n/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;\n/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;\n")
-	io.WriteString(w, trailerLine)
+	fmt.Fprint(w, "/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;\n/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;\n/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;\n")
+	fmt.Fprint(w, trailerLine)
 	return nil
 }
 
@@ -304,10 +304,10 @@ func dumpTable(ctx context.Context, conn *sql.Conn, w *bufio.Writer, table strin
 		}
 		if inRows == 0 {
 			head := fmt.Sprintf("INSERT INTO %s (%s) VALUES\n", quoteID(table), colList)
-			io.WriteString(w, head)
+			fmt.Fprint(w, head)
 			size = len(head)
 		} else {
-			io.WriteString(w, ",\n")
+			fmt.Fprint(w, ",\n")
 		}
 		var sb strings.Builder
 		sb.WriteByte('(')
@@ -318,11 +318,11 @@ func dumpTable(ctx context.Context, conn *sql.Conn, w *bufio.Writer, table strin
 			sb.WriteString(formatValue(v, kinds[i]))
 		}
 		sb.WriteByte(')')
-		io.WriteString(w, sb.String())
+		fmt.Fprint(w, sb.String())
 		inRows++
 		size += sb.Len()
 		if inRows >= rowsPerInsert || size >= maxInsertBytes {
-			io.WriteString(w, ";\n")
+			fmt.Fprint(w, ";\n")
 			inRows = 0
 		}
 	}
@@ -330,9 +330,9 @@ func dumpTable(ctx context.Context, conn *sql.Conn, w *bufio.Writer, table strin
 		return err
 	}
 	if inRows > 0 {
-		io.WriteString(w, ";\n")
+		fmt.Fprint(w, ";\n")
 	}
-	io.WriteString(w, "\n")
+	fmt.Fprint(w, "\n")
 	return nil
 }
 
@@ -340,7 +340,7 @@ func (e *Engine) nativeRestore(ctx context.Context, opts driver.RestoreOptions) 
 	if e.db == nil {
 		return fmt.Errorf("mysql: native restore called before Connect")
 	}
-	var in io.Reader = opts.Input
+	in := io.Reader(opts.Input)
 	if len(opts.Tables) > 0 {
 		filtered := filterTables(opts.Input, opts.Tables)
 		defer filtered.Close()

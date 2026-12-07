@@ -169,8 +169,8 @@ func TestRestore_SelectiveTablesLeavesOthersUntouched(t *testing.T) {
 	}
 	defer db.Close()
 	var widgets, other int
-	db.QueryRow("SELECT COUNT(*) FROM widgets").Scan(&widgets)
-	db.QueryRow("SELECT COUNT(*) FROM other").Scan(&other)
+	_ = db.QueryRow("SELECT COUNT(*) FROM widgets").Scan(&widgets)
+	_ = db.QueryRow("SELECT COUNT(*) FROM other").Scan(&other)
 	if widgets != 3 || other != 1 {
 		t.Errorf("widgets=%d (want 3), other=%d (want 1)", widgets, other)
 	}

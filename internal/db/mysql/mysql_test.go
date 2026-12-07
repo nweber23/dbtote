@@ -104,9 +104,9 @@ func TestApplyIncrement_RejectsBadArchives(t *testing.T) {
 	build := func(name string) *bytes.Buffer {
 		var b bytes.Buffer
 		tw := tar.NewWriter(&b)
-		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: 1, Typeflag: tar.TypeReg})
-		tw.Write([]byte("x"))
-		tw.Close()
+		_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: 1, Typeflag: tar.TypeReg})
+		_, _ = tw.Write([]byte("x"))
+		_ = tw.Close()
 		return &b
 	}
 	e := &Engine{}

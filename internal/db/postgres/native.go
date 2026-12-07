@@ -98,7 +98,7 @@ func (e *Engine) nativeBackup(ctx context.Context, opts driver.BackupOptions) (d
 			return driver.BackupResult{}, fmt.Errorf("postgres: native backup: %w", err)
 		}
 	}
-	defer conn.ExecContext(context.Background(), "ROLLBACK")
+	defer func() { _, _ = conn.ExecContext(context.Background(), "ROLLBACK") }()
 
 	counting := &countingWriter{w: opts.Output}
 	d := &dumper{ctx: ctx, conn: conn, w: bufio.NewWriterSize(counting, 1<<20)}
@@ -497,7 +497,7 @@ func (e *Engine) nativeRestore(ctx context.Context, opts driver.RestoreOptions) 
 }
 
 func rollback(pgc *pgconn.PgConn) {
-	pgc.Exec(context.Background(), "ROLLBACK").ReadAll()
+	_, _ = pgc.Exec(context.Background(), "ROLLBACK").ReadAll()
 }
 
 func abbreviate(s string) string {

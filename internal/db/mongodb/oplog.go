@@ -74,7 +74,7 @@ func (e *Engine) incrementalBackup(ctx context.Context, opts driver.BackupOption
 	if err != nil {
 		return driver.BackupResult{}, fmt.Errorf("mongodb: incremental backup: %w", err)
 	}
-	if primitive.CompareTimestamp(oldest, since) > 0 {
+	if oldest.Compare(since) > 0 {
 		return driver.BackupResult{}, fmt.Errorf("mongodb: the oplog no longer reaches back to %s (oldest entry %s); take a new full backup", opts.Since, formatTS(oldest))
 	}
 
