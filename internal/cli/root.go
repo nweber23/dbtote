@@ -51,6 +51,7 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newListCommand())
 	root.AddCommand(newRetentionCommand())
 	root.AddCommand(newScheduleCommand())
+	root.AddCommand(newDaemonCommand())
 	return root
 }
 
