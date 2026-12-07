@@ -86,6 +86,7 @@ func newRestoreCommand() *cobra.Command {
 		database    string
 		passwordEnv string
 		decryptKey  string
+		tables      []string
 		yes         bool
 	)
 
@@ -146,6 +147,9 @@ func newRestoreCommand() *cobra.Command {
 				return exitError{code: 2, err: fmt.Errorf("cli: unknown engine %q", rt.Engine)}
 			}
 			conn, _, restorer := factory(rt.Connection)
+			if len(tables) > 0 && !restorer.SupportsSelective() {
+				return exitError{code: 2, err: fmt.Errorf("cli: engine %q does not support --table", rt.Engine)}
+			}
 
 			if err := conn.Connect(ctx, rt.Connection); err != nil {
 				return exitError{code: 3, err: err}
@@ -155,7 +159,7 @@ func newRestoreCommand() *cobra.Command {
 				return exitError{code: 3, err: err}
 			}
 
-			if err := restorer.Restore(ctx, driver.RestoreOptions{Database: rt.Connection.Database, Input: reader}); err != nil {
+			if err := restorer.Restore(ctx, driver.RestoreOptions{Database: rt.Connection.Database, Input: reader, Tables: tables}); err != nil {
 				return exitError{code: 1, err: err}
 			}
 
@@ -172,6 +176,7 @@ func newRestoreCommand() *cobra.Command {
 	cmd.Flags().StringVar(&database, "database", "", "Database name")
 	cmd.Flags().StringVar(&passwordEnv, "password-env", "", "Env var to read the password from instead of the keyring")
 	cmd.Flags().StringVar(&decryptKey, "decrypt-key", "", "Path to an age private key file")
+	cmd.Flags().StringSliceVar(&tables, "table", nil, "Restore only this table/collection (repeatable)")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the destructive-restore confirmation")
 	mustMarkFlagRequired(cmd, "target")
 	mustMarkFlagRequired(cmd, "from")
