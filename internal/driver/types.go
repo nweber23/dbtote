@@ -3,6 +3,7 @@ package driver
 import (
 	"context"
 	"io"
+	"time"
 )
 
 // IncrementalBasisKind names what an incremental backup for a given engine is anchored to.
@@ -46,10 +47,13 @@ type Connector interface {
 type BackupOptions struct {
 	Database string
 	Output   io.Writer
+	Type     string // "" or "full"; "incremental" or "differential" capture changes since Since
+	Since    string // the basis pointer to capture changes after (incremental/differential only)
 }
 
 type BackupResult struct {
 	BytesWritten int64
+	Basis        string // engine-specific position this backup reached; "" if it cannot anchor an incremental
 }
 
 type Backuper interface {
@@ -63,6 +67,18 @@ type RestoreOptions struct {
 	Database string
 	Input    io.Reader
 	Tables   []string // restore only these tables/collections; empty means everything
+}
+
+// ApplyOptions describes replaying one incremental backup onto a restored database.
+type ApplyOptions struct {
+	Database string
+	Input    io.Reader
+	Until    time.Time // stop at this point in time; zero means apply everything
+}
+
+// IncrementalApplier is implemented by engines whose incremental backups can be replayed.
+type IncrementalApplier interface {
+	ApplyIncrement(ctx context.Context, opts ApplyOptions) error
 }
 
 type Restorer interface {
