@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"go.mongodb.org/mongo-driver/bson"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"go.mongodb.org/mongo-driver/bson"
 
 	"github.com/nweber23/dbtote/internal/driver"
 )
