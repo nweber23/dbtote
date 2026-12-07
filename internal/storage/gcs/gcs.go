@@ -31,7 +31,7 @@ func New(ctx context.Context, bucket, prefix string) (*Backend, error) {
 	if bucket == "" {
 		return nil, fmt.Errorf("gcs: config missing required %q", "bucket")
 	}
-	client, err := gcstorage.NewClient(ctx)
+	client, err := gcstorage.NewClient(ctx, gcstorage.WithJSONReads())
 	if err != nil {
 		return nil, fmt.Errorf("gcs: create client: %w", err)
 	}
