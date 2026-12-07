@@ -50,6 +50,7 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newTestConnectionCommand())
 	root.AddCommand(newListCommand())
 	root.AddCommand(newRetentionCommand())
+	root.AddCommand(newScheduleCommand())
 	return root
 }
 
