@@ -23,8 +23,8 @@ func TestStoreRetrieveDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Retrieve: %v", err)
 	}
-	defer r.Close()
 	got, _ := io.ReadAll(r)
+	r.Close()
 	if string(got) != "dump contents" {
 		t.Errorf("got %q, want %q", got, "dump contents")
 	}
