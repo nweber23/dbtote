@@ -6,7 +6,7 @@ Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 6: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local and S3 storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, man pages, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
+Phase 6: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local, S3, GCS, and Azure Blob storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, man pages, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
 
 ## Install
 
@@ -179,6 +179,23 @@ notify:
 ```
 
 `dbtote backup` sends notifications by default when `notify.slack` is configured; pass `--notify=false` to skip one run without touching the config.
+
+## GCS and Azure Blob storage
+
+```yaml
+storage:
+  gcs-main:
+    type: gcs
+    bucket: my-backups
+    prefix: dbtote/
+  azure-main:
+    type: azure
+    account: mystorageaccount
+    container: backups
+    prefix: dbtote/
+```
+
+GCS authenticates with Application Default Credentials; Azure with the standard Azure credential chain (or `AZURE_STORAGE_CONNECTION_STRING` if set). `restore --from <name>` fetches the named backup from the target's configured storage when no local file of that name exists.
 
 ## Scheduling
 
