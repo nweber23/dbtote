@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -9,9 +10,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/nweber23/dbtote/internal/compress"
+	"github.com/nweber23/dbtote/internal/config"
 	"github.com/nweber23/dbtote/internal/crypto"
 	"github.com/nweber23/dbtote/internal/driver"
 	"github.com/nweber23/dbtote/internal/secrets"
+	"github.com/nweber23/dbtote/internal/storage"
 )
 
 // unwrapPipeline reverses the backup pipeline based on filename.ext chain:
@@ -50,6 +53,27 @@ func loadIdentity(path string) (string, error) {
 		return "", fmt.Errorf("cli: read identity file %q: %w", path, err)
 	}
 	return strings.TrimSpace(string(b)), nil
+}
+
+// openBackup opens a local backup file, or, if no such file exists and the
+// target has a configured storage backend, fetches the named backup from it.
+func openBackup(ctx context.Context, spec *config.StorageSpec, from string) (io.ReadCloser, error) {
+	f, err := os.Open(from)
+	if err == nil || spec == nil || !os.IsNotExist(err) {
+		if err != nil {
+			err = fmt.Errorf("cli: open backup file %q: %w", from, err)
+		}
+		return f, err
+	}
+	factory, ok := storage.Get(spec.Type)
+	if !ok {
+		return nil, fmt.Errorf("cli: unknown storage type %q", spec.Type)
+	}
+	backend, err := factory(spec.Map())
+	if err != nil {
+		return nil, err
+	}
+	return backend.Retrieve(ctx, from)
 }
 
 func newRestoreCommand() *cobra.Command {
@@ -106,9 +130,9 @@ func newRestoreCommand() *cobra.Command {
 			}
 			rt.Connection.Password = password
 
-			f, err := os.Open(from)
+			f, err := openBackup(ctx, rt.Storage, from)
 			if err != nil {
-				return exitError{code: 2, err: fmt.Errorf("cli: open backup file %q: %w", from, err)}
+				return exitError{code: 2, err: err}
 			}
 			defer f.Close()
 
@@ -141,7 +165,7 @@ func newRestoreCommand() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&target, "target", "", "Target to restore into (required)")
-	cmd.Flags().StringVar(&from, "from", "", "Path to the backup file (required)")
+	cmd.Flags().StringVar(&from, "from", "", "Path to the backup file, or its name in the target's configured storage (required)")
 	cmd.Flags().StringVar(&host, "host", "", "Database host")
 	cmd.Flags().IntVar(&port, "port", 3306, "Database port")
 	cmd.Flags().StringVar(&user, "user", "", "Database user")
