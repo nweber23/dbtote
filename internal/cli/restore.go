@@ -6,9 +6,11 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/nweber23/dbtote/internal/backupjob"
 	"github.com/nweber23/dbtote/internal/compress"
 	"github.com/nweber23/dbtote/internal/config"
 	"github.com/nweber23/dbtote/internal/crypto"
@@ -76,6 +78,61 @@ func openBackup(ctx context.Context, spec *config.StorageSpec, from string) (io.
 	return backend.Retrieve(ctx, from)
 }
 
+// resolvePointInTime finds the backup chain that reaches the requested time.
+func resolvePointInTime(ctx context.Context, target, from, pointInTime string) (time.Time, []string, error) {
+	if from != "" {
+		return time.Time{}, nil, fmt.Errorf("cli: use either --from or --point-in-time, not both")
+	}
+	until, err := time.Parse(time.RFC3339, pointInTime)
+	if err != nil {
+		return time.Time{}, nil, fmt.Errorf("cli: --point-in-time must be RFC3339, e.g. 2026-09-22T14:30:00Z: %w", err)
+	}
+	statePath, err := config.DefaultStateDBPath()
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	state, err := backupjob.OpenStateDB(statePath)
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	defer state.Close()
+	records, err := state.ListBackups(ctx, backupjob.ListFilter{Target: target})
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	chain, err := backupjob.ResolveChain(records, until)
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	names := make([]string, len(chain))
+	for i, r := range chain {
+		names[i] = r.Filename
+	}
+	return until, names, nil
+}
+
+// restoreFile restores one backup file: the first of a chain as a full
+// restore, the rest as incrementals replayed up to `until`.
+func restoreFile(ctx context.Context, rt resolvedTarget, restorer driver.Restorer, name, decryptKey string, first bool, tables []string, until time.Time) error {
+	f, err := openBackup(ctx, rt.Storage, name)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	reader, err := unwrapPipeline(f, name, decryptKey)
+	if err != nil {
+		return err
+	}
+	if first {
+		return restorer.Restore(ctx, driver.RestoreOptions{Database: rt.Connection.Database, Input: reader, Tables: tables})
+	}
+	applier, ok := restorer.(driver.IncrementalApplier)
+	if !ok {
+		return fmt.Errorf("cli: engine %q cannot replay incremental backups", rt.Engine)
+	}
+	return applier.ApplyIncrement(ctx, driver.ApplyOptions{Database: rt.Connection.Database, Input: reader, Until: until})
+}
+
 func newRestoreCommand() *cobra.Command {
 	var (
 		target      string
@@ -87,6 +144,7 @@ func newRestoreCommand() *cobra.Command {
 		passwordEnv string
 		decryptKey  string
 		tables      []string
+		pointInTime string
 		yes         bool
 	)
 
@@ -131,15 +189,15 @@ func newRestoreCommand() *cobra.Command {
 			}
 			rt.Connection.Password = password
 
-			f, err := openBackup(ctx, rt.Storage, from)
-			if err != nil {
-				return exitError{code: 2, err: err}
-			}
-			defer f.Close()
-
-			reader, err := unwrapPipeline(f, from, decryptKey)
-			if err != nil {
-				return exitError{code: 1, err: err}
+			files := []string{from}
+			var until time.Time
+			if pointInTime != "" {
+				var err error
+				if until, files, err = resolvePointInTime(ctx, target, from, pointInTime); err != nil {
+					return exitError{code: 2, err: err}
+				}
+			} else if from == "" {
+				return exitError{code: 2, err: fmt.Errorf("cli: --from or --point-in-time is required")}
 			}
 
 			factory, ok := driver.Get(rt.Engine)
@@ -159,27 +217,31 @@ func newRestoreCommand() *cobra.Command {
 				return exitError{code: 3, err: err}
 			}
 
-			if err := restorer.Restore(ctx, driver.RestoreOptions{Database: rt.Connection.Database, Input: reader, Tables: tables}); err != nil {
-				return exitError{code: 1, err: err}
+			for i, name := range files {
+				if err := restoreFile(ctx, rt, restorer, name, decryptKey, i == 0, tables, until); err != nil {
+					return exitError{code: 1, err: err}
+				}
+				fmt.Fprintln(cmd.OutOrStdout(), "restored", name)
 			}
 
+			from = files[len(files)-1]
 			fmt.Fprintf(cmd.OutOrStdout(), "restore complete: %s\n", from)
 			return nil
 		},
 	}
 
 	cmd.Flags().StringVar(&target, "target", "", "Target to restore into (required)")
-	cmd.Flags().StringVar(&from, "from", "", "Path to the backup file, or its name in the target's configured storage (required)")
+	cmd.Flags().StringVar(&from, "from", "", "Path to the backup file, or its name in the target's configured storage (required unless --point-in-time is given)")
 	cmd.Flags().StringVar(&host, "host", "", "Database host")
 	cmd.Flags().IntVar(&port, "port", 3306, "Database port")
 	cmd.Flags().StringVar(&user, "user", "", "Database user")
 	cmd.Flags().StringVar(&database, "database", "", "Database name")
 	cmd.Flags().StringVar(&passwordEnv, "password-env", "", "Env var to read the password from instead of the keyring")
+	cmd.Flags().StringVar(&pointInTime, "point-in-time", "", "Restore to this RFC3339 time: the newest full backup before it plus the incremental backups after (needs the state index)")
 	cmd.Flags().StringVar(&decryptKey, "decrypt-key", "", "Path to an age private key file")
 	cmd.Flags().StringSliceVar(&tables, "table", nil, "Restore only this table/collection (repeatable)")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the destructive-restore confirmation")
 	mustMarkFlagRequired(cmd, "target")
-	mustMarkFlagRequired(cmd, "from")
 
 	return cmd
 }
