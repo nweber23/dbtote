@@ -195,3 +195,10 @@ func TestDefaultPath_ReturnsAnAbsolutePath(t *testing.T) {
 		t.Errorf("expected an absolute path, got %q", p)
 	}
 }
+
+func TestStorageSpec_Map(t *testing.T) {
+	m := StorageSpec{Type: "s3", Bucket: "b", Region: "r", Prefix: "p", Path: "x"}.Map()
+	if m["bucket"] != "b" || m["region"] != "r" || m["prefix"] != "p" || m["path"] != "x" {
+		t.Errorf("unexpected map: %v", m)
+	}
+}

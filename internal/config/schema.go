@@ -37,6 +37,14 @@ type StorageSpec struct {
 	Container string `mapstructure:"container"`
 }
 
+// Map returns the settings a storage factory reads.
+func (s StorageSpec) Map() map[string]string {
+	return map[string]string{
+		"path": s.Path, "bucket": s.Bucket, "region": s.Region, "prefix": s.Prefix,
+		"account": s.Account, "container": s.Container,
+	}
+}
+
 type Notify struct {
 	Slack SlackNotify `mapstructure:"slack"`
 }

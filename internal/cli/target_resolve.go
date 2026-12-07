@@ -17,6 +17,7 @@ type resolvedTarget struct {
 	PasswordEnv string
 	StoragePath string
 	StorageName string
+	Storage     *config.StorageSpec // set when the target uses a configured storage backend
 	Recipients  []string
 }
 
@@ -73,6 +74,7 @@ func resolveTarget(cmd *cobra.Command, target, host, user, database string, port
 		if spec, ok := cfg.Storage[t.Storage]; ok {
 			rt.StoragePath = spec.Path
 			rt.StorageName = t.Storage
+			rt.Storage = &spec
 		}
 	}
 	if !cmd.Flags().Changed("recipient") {

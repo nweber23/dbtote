@@ -16,6 +16,7 @@ import (
 	"github.com/nweber23/dbtote/internal/notify/slack"
 	"github.com/nweber23/dbtote/internal/retention"
 	"github.com/nweber23/dbtote/internal/secrets"
+	"github.com/nweber23/dbtote/internal/storage"
 	"github.com/nweber23/dbtote/internal/storage/local"
 )
 
@@ -127,6 +128,17 @@ func newBackupCommand() *cobra.Command {
 				notifier = nil
 			}
 
+			backend := storage.Backend(local.New(rt.StoragePath))
+			if rt.Storage != nil {
+				factory, ok := storage.Get(rt.Storage.Type)
+				if !ok {
+					return exitError{code: 2, err: fmt.Errorf("cli: unknown storage type %q", rt.Storage.Type)}
+				}
+				if backend, err = factory(rt.Storage.Map()); err != nil {
+					return exitError{code: 2, err: err}
+				}
+			}
+
 			result, err := backupjob.Run(ctx, backupjob.Options{
 				TargetName:      target,
 				Engine:          rt.Engine,
@@ -135,7 +147,7 @@ func newBackupCommand() *cobra.Command {
 				Compress:        compressAlg,
 				Encrypt:         encrypt,
 				Recipients:      rt.Recipients,
-				Storage:         local.New(rt.StoragePath),
+				Storage:         backend,
 				StorageName:     rt.StorageName,
 				State:           stateDB,
 				RetentionPolicy: retentionPolicy,

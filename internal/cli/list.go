@@ -54,7 +54,7 @@ func newListCommand() *cobra.Command {
 			if !ok {
 				return exitError{code: 2, err: fmt.Errorf("cli: unknown storage type %q", spec.Type)}
 			}
-			backend, err := factory(map[string]string{"path": spec.Path})
+			backend, err := factory(spec.Map())
 			if err != nil {
 				return exitError{code: 2, err: err}
 			}
