@@ -6,7 +6,7 @@ Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 6: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local and S3 storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
+Phase 6: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local and S3 storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, man pages, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
 
 ## Install
 
@@ -196,6 +196,12 @@ Each scheduled run executes `dbtote backup --target <target>`. A run still going
 
 ```bash
 dbtote completion bash|zsh|fish|powershell
+```
+
+## Man pages
+
+```bash
+dbtote man --dir /usr/local/share/man/man1
 ```
 
 ## Releasing
