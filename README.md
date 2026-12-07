@@ -219,6 +219,25 @@ Native dumps are plain SQL (one consistent snapshot, one transaction on restore 
 
 Anything the native Postgres dump cannot represent makes the backup fail instead of producing an incomplete one; keep the default mode for those databases.
 
+## Incremental backups and point-in-time restore
+
+```bash
+dbtote backup --target prod-mysql --type full           # the anchor; records the binlog / oplog position
+dbtote backup --target prod-mysql --type incremental    # changes since the previous backup of any kind
+dbtote backup --target prod-mysql --type differential   # changes since the last full backup
+dbtote restore --target prod-mysql --point-in-time 2026-09-22T14:30:00Z --yes
+```
+
+`--point-in-time` (RFC3339) restores the newest full backup at or before that time, then replays the incremental backups after it (the newest differential, if there is one, replaces the incrementals before it) up to the requested time. It reads the chain from the local state index, so run it on the machine that took the backups. `schedules:` entries take `type: incremental` as well.
+
+| Engine | Incremental basis | Needs |
+|---|---|---|
+| MySQL | binary log position | `dump: native` on the target (so the full backup records the position it is consistent with); binary logging on; the `RELOAD` and `REPLICATION SLAVE` privileges; MySQL's own `mysqlbinlog` and `mysql` clients on `PATH`. The MariaDB client that Debian ships as `default-mysql-client` (and so the Docker image) cannot read MySQL 8 binary logs. |
+| MongoDB | oplog timestamp | a replica set (standalone servers have no oplog); changes in multi-document transactions are not captured |
+| PostgreSQL, SQLite | none | full backups only; WAL-based recovery needs a physical base backup restored into a stopped server, which does not fit how dbtote restores into a running database |
+
+An incremental backup fails, rather than producing a gap, if the binary logs or oplog entries it needs have already been purged; take a new full backup then.
+
 ## Selective restore
 
 ```bash
