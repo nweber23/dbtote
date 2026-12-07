@@ -6,7 +6,7 @@ Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 5: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local and S3 storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
+Phase 6: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local and S3 storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
 
 ## Install
 
@@ -179,6 +179,24 @@ notify:
 ```
 
 `dbtote backup` sends notifications by default when `notify.slack` is configured; pass `--notify=false` to skip one run without touching the config.
+
+## Scheduling
+
+Schedules live in the config file under `schedules:` (`id`, `target`, `cron`; only full backups are supported so far).
+
+```bash
+dbtote schedule crontab                 # print crontab lines
+dbtote schedule systemd --dir ./units   # write dbtote-<id>.service / .timer files
+dbtote daemon                           # run all schedules in-process until Ctrl-C / SIGTERM
+```
+
+Each scheduled run executes `dbtote backup --target <target>`. A run still going at its next tick is skipped. `schedule systemd` rejects cron expressions that restrict both day-of-month and day-of-week, because cron ORs them and systemd ANDs them.
+
+## Shell completion
+
+```bash
+dbtote completion bash|zsh|fish|powershell
+```
 
 ## Releasing
 
