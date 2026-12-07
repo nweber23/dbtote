@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "modernc.org/sqlite"
 
@@ -127,6 +128,10 @@ func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error 
 		os.Remove(tmp)
 		return fmt.Errorf("sqlite: close restore file: %w", err)
 	}
+	if len(opts.Tables) > 0 {
+		defer os.Remove(tmp)
+		return restoreTables(ctx, tmp, opts.Database, opts.Tables)
+	}
 	if err := os.Rename(tmp, opts.Database); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("sqlite: rename into place: %w", err)
@@ -134,7 +139,56 @@ func (e *Engine) Restore(ctx context.Context, opts driver.RestoreOptions) error 
 	return nil
 }
 
-// SupportsSelective is false: a single-file database has no per-table
-// restore via this interface — ATTACH + INSERT SELECT is a possible
-// future feature, not built here.
-func (e *Engine) SupportsSelective() bool { return false }
+// restoreTables replaces just the named tables in dest with their contents
+// from the backup file, via ATTACH. Indexes and triggers on those tables
+// are not carried over; only the table definition and rows are.
+func restoreTables(ctx context.Context, backupPath, dest string, tables []string) error {
+	db, err := sql.Open("sqlite", dest)
+	if err != nil {
+		return fmt.Errorf("sqlite: open %q: %w", dest, err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(ctx) // ATTACH is per-connection
+	if err != nil {
+		return fmt.Errorf("sqlite: connect: %w", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "ATTACH DATABASE ? AS bak", backupPath); err != nil {
+		return fmt.Errorf("sqlite: attach backup: %w", err)
+	}
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sqlite: begin: %w", err)
+	}
+	defer tx.Rollback()
+	for _, t := range tables {
+		var ddl string
+		err := tx.QueryRowContext(ctx, "SELECT sql FROM bak.sqlite_master WHERE type = 'table' AND name = ?", t).Scan(&ddl)
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("sqlite: table %q not found in backup", t)
+		}
+		if err != nil {
+			return fmt.Errorf("sqlite: read schema of %q: %w", t, err)
+		}
+		q := quoteIdent(t)
+		for _, stmt := range []string{
+			"DROP TABLE IF EXISTS main." + q,
+			ddl,
+			"INSERT INTO main." + q + " SELECT * FROM bak." + q,
+		} {
+			if _, err := tx.ExecContext(ctx, stmt); err != nil {
+				return fmt.Errorf("sqlite: restore table %q: %w", t, err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("sqlite: commit: %w", err)
+	}
+	return nil
+}
+
+func quoteIdent(s string) string {
+	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+}
+
+func (e *Engine) SupportsSelective() bool { return true }

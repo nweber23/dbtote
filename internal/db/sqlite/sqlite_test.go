@@ -127,7 +127,56 @@ func TestCapabilities(t *testing.T) {
 	if backuper.IncrementalBasis() != driver.BasisNone {
 		t.Errorf("IncrementalBasis() = %v, want BasisNone", backuper.IncrementalBasis())
 	}
-	if restorer.SupportsSelective() {
-		t.Error("expected SupportsSelective() to be false for sqlite")
+	if !restorer.SupportsSelective() {
+		t.Error("expected SupportsSelective() to be true for sqlite")
+	}
+}
+
+func TestRestore_SelectiveTablesLeavesOthersUntouched(t *testing.T) {
+	srcPath := filepath.Join(t.TempDir(), "source.db")
+	seedDB(t, srcPath) // widgets: 3 rows
+	var dump bytes.Buffer
+	_, backuper, _ := New(driver.ConnectionConfig{})
+	if _, err := backuper.Backup(context.Background(), driver.BackupOptions{Database: srcPath, Output: &dump}); err != nil {
+		t.Fatalf("Backup: %v", err)
+	}
+
+	destPath := filepath.Join(t.TempDir(), "dest.db")
+	db, err := sql.Open("sqlite", destPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		"CREATE TABLE widgets (id INTEGER PRIMARY KEY, name TEXT)",
+		"INSERT INTO widgets (name) VALUES ('stale')",
+		"CREATE TABLE other (v TEXT)",
+		"INSERT INTO other VALUES ('keep')",
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+
+	_, _, restorer := New(driver.ConnectionConfig{})
+	if err := restorer.Restore(context.Background(), driver.RestoreOptions{Database: destPath, Input: bytes.NewReader(dump.Bytes()), Tables: []string{"widgets"}}); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+
+	db, err = sql.Open("sqlite", destPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var widgets, other int
+	db.QueryRow("SELECT COUNT(*) FROM widgets").Scan(&widgets)
+	db.QueryRow("SELECT COUNT(*) FROM other").Scan(&other)
+	if widgets != 3 || other != 1 {
+		t.Errorf("widgets=%d (want 3), other=%d (want 1)", widgets, other)
+	}
+
+	err = restorer.Restore(context.Background(), driver.RestoreOptions{Database: destPath, Input: bytes.NewReader(dump.Bytes()), Tables: []string{"nope"}})
+	if err == nil {
+		t.Error("expected an error for a table missing from the backup")
 	}
 }
