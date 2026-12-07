@@ -88,7 +88,7 @@ func newBackupCommand() *cobra.Command {
 			}
 
 			dumpExt := "sql"
-			if rt.Engine == "postgres" {
+			if rt.Engine == "postgres" && rt.Connection.Extra["dump"] != "native" { // native dumps are plain SQL
 				dumpExt = "dump"
 			}
 
