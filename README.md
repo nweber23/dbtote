@@ -197,6 +197,14 @@ storage:
 
 GCS authenticates with Application Default Credentials; Azure with the standard Azure credential chain (or `AZURE_STORAGE_CONNECTION_STRING` if set). `restore --from <name>` fetches the named backup from the target's configured storage when no local file of that name exists.
 
+## Selective restore
+
+```bash
+dbtote restore --target prod-mysql --from <backup> --table users --table orders --yes
+```
+
+`--table` (repeatable) restores only those tables, or MongoDB collections, and leaves everything else in the database alone. It works for MySQL (filters the dump), Postgres (`pg_restore --table`), MongoDB (`--nsInclude`) and SQLite (copies the table in via `ATTACH`; indexes and triggers on that table are not carried over).
+
 ## Scheduling
 
 Schedules live in the config file under `schedules:` (`id`, `target`, `cron`; only full backups are supported so far).
