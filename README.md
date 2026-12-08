@@ -2,11 +2,18 @@
 
 A cross-platform CLI tool for backing up and restoring databases, with compression, encryption at rest, and pluggable storage backends.
 
-Full design: [`docs/SPEC.md`](docs/SPEC.md).
+Design notes: [`docs/SPEC.md`](docs/SPEC.md).
 
-## Status
+## Features
 
-Phases 0-10 (see docs/SPEC.md section 15): MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local, S3, GCS, and Azure Blob storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, man pages, incremental backups with point-in-time restore (MySQL, MongoDB), selective restore, native pure-Go MySQL/Postgres dumps, an interactive `config init`, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
+- Engines: MySQL, PostgreSQL, SQLite and MongoDB, with full backup and restore, plus selective table/collection restore.
+- Incremental and differential backups with point-in-time restore (MySQL binlog, MongoDB oplog).
+- Pure-Go dumps for MySQL and PostgreSQL (`dump: native`), so no `mysqldump` or `pg_dump` is needed.
+- gzip compression and age encryption; credentials in the OS keyring.
+- Storage: local disk, S3, Google Cloud Storage and Azure Blob, with retention policies.
+- YAML config with targets, an interactive `config init`, `test-connection`, and `list` backed by a local SQLite index.
+- Scheduling via crontab or systemd generation, or the built-in `daemon`; Slack notifications.
+- Shell completion, man pages, signed release binaries and a Docker image.
 
 ## Install
 
