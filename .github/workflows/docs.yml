@@ -30,7 +30,7 @@ jobs:
           pandoc README.md -s --toc --metadata title="dbtote" -o site/index.html
           pandoc docs/SPEC.md -s --toc --metadata title="dbtote design" -o site/design.html
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
