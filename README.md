@@ -247,7 +247,8 @@ dbtote restore --target prod-mysql --point-in-time 2026-09-22T14:30:00Z --yes
 |---|---|---|
 | MySQL | binary log position | `dump: native` on the target (so the full backup records the position it is consistent with); binary logging on; the `RELOAD` and `REPLICATION SLAVE` privileges; MySQL's own `mysqlbinlog` and `mysql` clients on `PATH`. The MariaDB client that Debian ships as `default-mysql-client` (and so the Docker image) cannot read MySQL 8 binary logs. |
 | MongoDB | oplog timestamp | a replica set (standalone servers have no oplog); changes in multi-document transactions are not captured |
-| PostgreSQL, SQLite | none | full backups only; WAL-based recovery needs a physical base backup restored into a stopped server, which does not fit how dbtote restores into a running database |
+| PostgreSQL | WAL position (logical decoding) | `dump: native` and `wal: logical` on the target; `wal_level=logical`; the `REPLICATION` privilege; a publication (dbtote creates `FOR ALL TABLES`, which needs a superuser, or create a publication named `dbtote` yourself); a primary key on every table that changes. Incremental only, no differentials. Only row changes are captured: a schema change or a sequence value needs a new full backup. The replication slot keeps WAL on the server until the next incremental backup advances it, so drop `dbtote_<database>` if you stop taking them. |
+| SQLite | none | full backups only |
 
 An incremental backup fails, rather than producing a gap, if the binary logs or oplog entries it needs have already been purged; take a new full backup then.
 

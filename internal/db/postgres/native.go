@@ -85,6 +85,13 @@ func (e *Engine) nativeBackup(ctx context.Context, opts driver.BackupOptions) (d
 	if e.db == nil {
 		return driver.BackupResult{}, fmt.Errorf("postgres: native backup called before Connect")
 	}
+	var basis string
+	if e.walEnabled() { // the slot must exist before the dump snapshot so no change falls between them
+		var err error
+		if basis, err = e.startWALChain(ctx); err != nil {
+			return driver.BackupResult{}, err
+		}
+	}
 	conn, err := e.db.Conn(ctx)
 	if err != nil {
 		return driver.BackupResult{}, fmt.Errorf("postgres: native backup: %w", err)
@@ -108,7 +115,7 @@ func (e *Engine) nativeBackup(ctx context.Context, opts driver.BackupOptions) (d
 	if err := d.w.Flush(); err != nil {
 		return driver.BackupResult{}, fmt.Errorf("postgres: native backup: %w", err)
 	}
-	return driver.BackupResult{BytesWritten: counting.n}, nil
+	return driver.BackupResult{BytesWritten: counting.n, Basis: basis}, nil
 }
 
 type tableInfo struct{ oid, schema, name, unlogged string }

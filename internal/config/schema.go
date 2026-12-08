@@ -70,6 +70,7 @@ type Target struct {
 	URIEnv      string      `mapstructure:"uri_env"`      // mongodb
 	PasswordEnv string      `mapstructure:"password_env"` // CI/container escape hatch
 	SSLMode     string      `mapstructure:"sslmode"`
+	WAL         string      `mapstructure:"wal"`  // "logical": postgres incremental backups through logical decoding (needs dump: native)
 	Dump        string      `mapstructure:"dump"` // "native": dump/restore in pure Go instead of shelling out (mysql, postgres)
 	Storage     string      `mapstructure:"storage"`
 	Incremental Incremental `mapstructure:"incremental"`

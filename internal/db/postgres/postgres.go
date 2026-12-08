@@ -80,6 +80,9 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 }
 
 func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.BackupResult, error) {
+	if opts.Type == "incremental" {
+		return e.incrementalBackup(ctx, opts)
+	}
 	if e.native() {
 		return e.nativeBackup(ctx, opts)
 	}
@@ -103,14 +106,13 @@ func (e *Engine) Backup(ctx context.Context, opts driver.BackupOptions) (driver.
 	return driver.BackupResult{BytesWritten: counting.n}, nil
 }
 
-// Incremental backups would mean WAL archiving on top of a physical base
-// backup, restored into a data directory while the server is down. That
-// cannot be replayed into a running database the way dbtote restores, so
-// Postgres is full-backup-only.
-func (e *Engine) SupportsIncremental() bool  { return false }
+// Incremental backups (see wal.go) need dump: native and wal: logical. Each
+// one continues from the previous backup's position, so there are no
+// differentials.
+func (e *Engine) SupportsIncremental() bool  { return true }
 func (e *Engine) SupportsDifferential() bool { return false }
 func (e *Engine) IncrementalBasis() driver.IncrementalBasisKind {
-	return driver.BasisNone
+	return driver.BasisWAL
 }
 
 func restoreArgs(cfg driver.ConnectionConfig, opts driver.RestoreOptions) []string {
