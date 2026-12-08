@@ -526,7 +526,7 @@ Semantic versioning, strictly tied to Conventional Commits: `fix:` → patch, `f
 - **Phase 4** — S3 storage backend (tested against Adobe S3Mock), Slack notifications, retry/error handling hardening, retention policy enforcement
 - **Phase 5** — SQLite support, MongoDB full backup+restore
 - **Phase 6** — `dbtote schedule` (crontab/systemd unit generation) + `dbtote daemon` in-process scheduler
-- **Phase 7** — Incremental backups: MySQL binlog-based, Postgres WAL-based, MongoDB oplog-based; point-in-time restore
+- **Phase 7** — Incremental backups: MySQL binlog-based, Postgres logical-decoding-based (WAL changes replayed into a running database), MongoDB oplog-based; point-in-time restore (all delivered)
 - **Phase 8** — GCS + Azure Blob storage backends; selective (single table/collection) restore across all supported engines
 - **Phase 9** — Pure-Go dump implementations for MySQL/Postgres (removing the `mysqldump`/`pg_dump` binary dependency)
 - **Phase 10** — Polish: docs site, man pages, shell completion, `dbtote config init` wizard, real-world load testing against large databases
