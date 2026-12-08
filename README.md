@@ -2,7 +2,7 @@
 
 A cross-platform CLI tool for backing up and restoring databases, with compression, encryption at rest, and pluggable storage backends.
 
-Design notes: [`docs/SPEC.md`](docs/SPEC.md).
+Documentation site: <https://nweber23.github.io/dbtote/> (built from this README). Design notes: [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Features
 
