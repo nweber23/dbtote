@@ -21,7 +21,7 @@ import (
 )
 
 // incrementalExt names the file extension of an engine's incremental backups.
-var incrementalExt = map[string]string{"mysql": "binlog.tar", "mongodb": "oplog.bson"}
+var incrementalExt = map[string]string{"mysql": "binlog.tar", "mongodb": "oplog.bson", "postgres": "wal.jsonl"}
 
 func promptForPassword() (string, error) {
 	fmt.Fprint(os.Stderr, "Password: ")

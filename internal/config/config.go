@@ -57,6 +57,9 @@ func (c *Config) Validate() error {
 		if t.Dump != "" && (t.Dump != "native" || (t.Engine != "mysql" && t.Engine != "postgres")) {
 			errs = append(errs, fmt.Sprintf("targets.%s.dump %q: only \"native\" is supported, and only for mysql and postgres", name, t.Dump))
 		}
+		if t.WAL != "" && (t.WAL != "logical" || t.Engine != "postgres" || t.Dump != "native") {
+			errs = append(errs, fmt.Sprintf("targets.%s.wal %q: only \"logical\" is supported, only for postgres, and it needs dump: native", name, t.WAL))
+		}
 		if t.Storage != "" {
 			if _, ok := c.Storage[t.Storage]; !ok {
 				errs = append(errs, fmt.Sprintf("targets.%s.storage %q is not defined under storage:", name, t.Storage))

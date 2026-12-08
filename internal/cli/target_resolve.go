@@ -58,6 +58,12 @@ func resolveTarget(cmd *cobra.Command, target, host, user, database string, port
 		}
 		rt.Connection.Extra["dump"] = t.Dump
 	}
+	if t.WAL != "" {
+		if rt.Connection.Extra == nil {
+			rt.Connection.Extra = map[string]string{}
+		}
+		rt.Connection.Extra["wal"] = t.WAL
+	}
 	if !cmd.Flags().Changed("host") {
 		rt.Connection.Host = t.Host
 	}
