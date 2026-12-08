@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please check the [FAQ](https://github.com/nweber23/dbtote/wiki/FAQ) and existing issues first.
+        **Never paste passwords, age identities or storage keys.**
+  - type: input
+    id: version
+    attributes:
+      label: dbtote version
+      description: Output of `dbtote version`.
+      placeholder: v1.0.2
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Database engine
+      options: [MySQL, PostgreSQL, SQLite, MongoDB, Not engine specific]
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Database server version
+      placeholder: PostgreSQL 18.1
+  - type: dropdown
+    id: storage
+    attributes:
+      label: Storage backend
+      options: [Local, S3, Google Cloud Storage, Azure Blob, Not storage related]
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and install method
+      placeholder: Ubuntu 24.04, release binary / Docker / go install
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The command and the relevant part of your config, with secrets removed.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output with `--log-level debug`. Remove secrets and host names you do not want to share.
+      render: text
