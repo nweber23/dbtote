@@ -1,5 +1,11 @@
 # dbtote
 
+[![CI](https://github.com/nweber23/dbtote/actions/workflows/ci.yml/badge.svg)](https://github.com/nweber23/dbtote/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nweber23/dbtote)](https://github.com/nweber23/dbtote/releases/latest)
+[![Go version](https://img.shields.io/github/go-mod/go-version/nweber23/dbtote)](go.mod)
+[![License: MIT](https://img.shields.io/github/license/nweber23/dbtote)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-website-blue)](https://nweber23.github.io/dbtote/)
+
 A cross-platform CLI tool for backing up and restoring databases, with compression, encryption at rest, and pluggable storage backends.
 
 Documentation site: <https://nweber23.github.io/dbtote/> (built from this README). Design notes: [`docs/SPEC.md`](docs/SPEC.md).
@@ -286,6 +292,10 @@ docker run --rm ghcr.io/nweber23/dbtote:latest backup --target prod-mysql --host
 ```
 
 Homebrew isn't set up yet — it needs a separate `nweber23/homebrew-dbtote` tap repository and a `HOMEBREW_TAP_GITHUB_TOKEN` secret, neither of which exist yet (link here once they do).
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); security reports go through [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development
 
