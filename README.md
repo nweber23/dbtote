@@ -6,7 +6,7 @@ Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 6: MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local, S3, GCS, and Azure Blob storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, man pages, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
+Phases 0-10 (see docs/SPEC.md section 15): MySQL, PostgreSQL, SQLite, and MongoDB full backup/restore, local, S3, GCS, and Azure Blob storage, gzip compression, age encryption, OS-keyring credentials, YAML config file with targets, `test-connection`, `list` (backed by a local SQLite metadata index), retention policy enforcement, Slack success/failure notifications, scheduling (crontab/systemd generation and an in-process daemon), shell completion, man pages, incremental backups with point-in-time restore (MySQL, MongoDB), selective restore, native pure-Go MySQL/Postgres dumps, an interactive `config init`, and CI/CD (gated releases, Docker image, keyless artifact signing, PR coverage comments).
 
 ## Install
 
@@ -71,7 +71,7 @@ Instead of passing `--host`/`--user`/`--database`/etc. on every command, define 
    dbtote config init
    ```
 
-   Prompts for a local storage path and writes `$XDG_CONFIG_HOME/dbtote/config.yaml` (or `--config <path>`).
+   Prompts for a local storage path (and, optionally, a first database target) and writes `$XDG_CONFIG_HOME/dbtote/config.yaml` (or `--config <path>`).
 
 2. Add a target under `targets:`, e.g.:
 
@@ -288,3 +288,11 @@ make test    # unit tests
 make test-integration   # requires Docker; spins up real MySQL via testcontainers
 make lint    # golangci-lint
 ```
+
+An opt-in load test dumps and restores a large MySQL table and logs throughput and peak heap:
+
+```bash
+DBTOTE_LOAD_ROWS=1000000 go test -tags=integration ./internal/db/mysql -run NativeLoad -v
+```
+
+On a laptop with Docker, 1M rows (199 MB) dumped at about 120 MB/s with a 7 MB peak heap and restored at about 22k rows/s.
