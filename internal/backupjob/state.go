@@ -91,7 +91,7 @@ func (s *StateDB) ListBackups(ctx context.Context, filter ListFilter) ([]BackupR
 		query += " AND timestamp >= ?"
 		args = append(args, filter.Since.UTC().Format(time.RFC3339))
 	}
-	query += " ORDER BY timestamp ASC"
+	query += " ORDER BY timestamp ASC, rowid ASC" // rowid keeps backups made in the same second in the order they were taken
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

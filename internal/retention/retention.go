@@ -20,9 +20,13 @@ func Apply(policy Policy, backups []Backup) []string {
 		return nil
 	}
 
+	// Newest first. Input is oldest first, so reversing before a stable sort
+	// makes the later of two backups with the same timestamp count as newer.
 	sorted := make([]Backup, len(backups))
-	copy(sorted, backups)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Timestamp.After(sorted[j].Timestamp) })
+	for i, b := range backups {
+		sorted[len(backups)-1-i] = b
+	}
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Timestamp.After(sorted[j].Timestamp) })
 
 	keep := map[string]struct{}{}
 	if policy.KeepLast > 0 {

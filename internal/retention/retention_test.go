@@ -53,3 +53,11 @@ func TestApply_ZeroPolicyPrunesNothing(t *testing.T) {
 		t.Errorf("expected a zero-value policy to prune nothing, got %v", pruned)
 	}
 }
+
+func TestApply_KeepsTheLaterBackupWhenTimestampsTie(t *testing.T) {
+	ts := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	got := Apply(Policy{KeepLast: 1}, []Backup{{Filename: "first", Timestamp: ts}, {Filename: "second", Timestamp: ts}})
+	if len(got) != 1 || got[0] != "first" {
+		t.Errorf("pruned %v, want only the earlier of two same-second backups", got)
+	}
+}
